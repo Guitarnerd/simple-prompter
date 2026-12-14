@@ -10,7 +10,7 @@ const clamp = (key, v) => Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], v));
 let S;                       // shared settings object, owned by app.js
 let onChange = () => {};     // settings changed here
 let onPosition = () => {};   // scroll position changed (debounced)
-let playing = false, last = 0, acc = 0, lock = null, open = false, posTimer = 0;
+let playing = false, frame = 0, last = 0, acc = 0, glide = 0, lock = null, open = false, posTimer = 0;
 
 export const isOpen = () => open;
 export const wakeLockSupported = 'wakeLock' in navigator;
@@ -113,15 +113,34 @@ function change(patch) {
 }
 
 // ---- Scroll engine ----
+// One loop moves the script for both playing and jumping. The browser's own smooth scroll can't do
+// the jumps: it is cancelled by every frame of playing, and restarts on each quick press.
 function tick(t) {
-  if (!playing) return;
+  frame = 0;
   const dt = last ? (t - last) / 1000 : 0;
   last = t;
-  acc += S.speed * dt;
-  const px = Math.floor(acc);
-  if (px) { stage.scrollTop += px; acc -= px; }
-  if (stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2) toggle(false);
-  requestAnimationFrame(tick);
+  let px = 0;
+  if (playing) {
+    acc += S.speed * dt;
+    px = Math.floor(acc);
+    acc -= px;
+  }
+  if (glide) {
+    const step = Math.sign(glide) * Math.ceil(Math.abs(glide) * (1 - Math.exp(-10 * dt)));
+    glide -= step;
+    px += step;
+  }
+  if (px) {
+    const before = stage.scrollTop;
+    stage.scrollTop += px;
+    if (stage.scrollTop === before) glide = 0;   // already at the top or the end
+  }
+  if (playing && stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2) toggle(false);
+  if (playing || glide) run();
+}
+
+function run() {
+  if (!frame) frame = requestAnimationFrame(tick);
 }
 
 export function toggle(on = !playing) {
@@ -130,11 +149,15 @@ export function toggle(on = !playing) {
   playing = on;
   play.textContent = on ? 'Pause' : 'Play';
   root.classList.toggle('playing', on);
-  if (on) { last = 0; acc = 0; requestAnimationFrame(tick); }
+  if (on) { acc = 0; if (!frame) last = 0; run(); }
 }
 
-const restart = () => { toggle(false); stage.scrollTop = 0; };
-const jump = d => stage.scrollBy({ top: d * stage.clientHeight * 0.35, behavior: 'smooth' });
+const restart = () => { toggle(false); glide = 0; stage.scrollTop = 0; };
+const jump = d => {
+  glide += Math.round(d * stage.clientHeight * 0.35);
+  if (!frame) last = 0;
+  run();
+};
 
 export const actions = {
   toggle: { label: 'Play / pause', run: on => toggle(typeof on === 'boolean' ? on : undefined) },
@@ -173,6 +196,7 @@ export function show() {
 export function hide() {
   if (!open) return;
   toggle(false);
+  glide = 0;
   clearTimeout(posTimer);
   onPosition(getAnchor());
   open = false;
@@ -183,6 +207,7 @@ export function hide() {
 // Call after show(). parsed is parser output, colors maps speaker name -> color.
 export function load(parsed, colors, anchor) {
   toggle(false);
+  glide = 0;
   scriptEl.replaceChildren(...parsed.blocks.map(b => blockEl(b, colors)), el('div', 'end', 'END OF SCRIPT'));
   hl.replaceChildren(new Option('Everyone', ''), ...parsed.speakers.map(n => new Option(n, n)));
   hl.value = parsed.speakers.includes(S.highlight) ? S.highlight : '';

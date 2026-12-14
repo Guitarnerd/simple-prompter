@@ -16,7 +16,7 @@ Then open http://localhost:5180. The service worker is off on localhost so edits
 npm test
 ```
 
-runs the parser tests (the built-in sample script is the reference fixture).
+runs the parser tests (the built-in sample script is the reference fixture) and the remote key tests.
 
 ## Deploy
 
@@ -84,6 +84,7 @@ js/sample.js           built-in sample script
 tools/serve.mjs        local dev server
 tools/make-icons.ps1   regenerates icons/
 tests/parser.test.js
+tests/remote.test.js
 ```
 
 ## Known platform limits
@@ -91,5 +92,6 @@ tests/parser.test.js
 - **Google sign-in inside an installed iPad/iPhone app** can fail to open its popup. If it does, use Paste link or Paste text on that device. Saved scripts work regardless.
 - **Screen stay-awake** in an installed iOS app needs iOS/iPadOS 18.4 or newer. On older versions set Auto-Lock to Never while recording. Settings shows whether the device supports it.
 - **"Updated in Drive" badges** for docs added by sign-in only appear while signed in during the current session (sign-in lasts about an hour). Docs added by link are checked every time the library opens.
-- **Volume buttons** on a remote change the device volume and don't reach the app. Map other buttons.
+- **Volume and Back buttons** on a remote act on the device and don't reach the app. Map other buttons.
+- **Media buttons** (play/pause, next, previous) work when the remote sends them as ordinary keys. A remote that sends them as media controls may not reach the app, because browsers can require the page to be playing sound.
 - **iOS may clear saved scripts** if the app goes unused for a few weeks. They can be added again from Drive.

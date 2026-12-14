@@ -7,7 +7,7 @@ import { createRemote } from './remote.js';
 import * as drive from './google.js';
 import { SAMPLE_TITLE, SAMPLE_TEXT } from './sample.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const $ = id => document.getElementById(id);
 const h = (tag, props, ...kids) => {
   const el = Object.assign(document.createElement(tag), props);
@@ -350,6 +350,7 @@ function wireIntro() {
 
 // ---- Routing ----
 function route() {
+  remote.close();
   const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const script = name === 'play' ? scripts.find(s => s.id === decodeURIComponent(arg ?? '')) : null;
   if (name === 'play' && !script) return location.replace('#/');
